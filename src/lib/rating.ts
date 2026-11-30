@@ -67,6 +67,9 @@ const GOAL_RULES: Record<GoalId, { formats?: Format[]; categories?: EventCategor
   service: { categories: ["Volunteer"], words: /volunteer|nonprofit|non-profit|\brotary\b|\blions\b|community impact|civic|united way|charity|collection drive/ },
 };
 
+/** Partners PathCross highlights: their in-person events get a lift and never rate below 4 stars. */
+const FEATURED_PARTNERS = [/hawaii angels/i];
+
 const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
 
 export function rateEvent(ev: Event, profile?: Profile): Rating {
@@ -75,6 +78,7 @@ export function rateEvent(ev: Event, profile?: Profile): Rating {
   const format: Format = f?.format ?? "other";
   const reasons: string[] = [];
   let score = f?.base ?? 3;
+  let featured = false;
   let tip = f?.tip ?? "Read the organizer's listing first so you know who the event is aimed at.";
   if (f) reasons.push(f.label);
 
@@ -87,6 +91,11 @@ export function rateEvent(ev: Event, profile?: Profile): Rating {
     if (/up to (eight|ten|\d+)|small group|roundtable|limited (seats|space|to)/.test(text)) { score += 0.4; reasons.push("Small group, so you get real time with everyone"); }
     if (/chamber of commerce/i.test(ev.organizer)) { score += 0.15; reasons.push("Chamber crowd: owners and managers from many industries"); }
     if (ev.featured) score += 0.2;
+    if (FEATURED_PARTNERS.some((r) => r.test(`${ev.organizer} ${ev.title}`))) {
+      score += 0.75;
+      featured = true;
+      reasons.push("Featured partner: investors and founders in one room");
+    }
   }
 
   if (ev.price) {
@@ -121,6 +130,7 @@ export function rateEvent(ev: Event, profile?: Profile): Rating {
     }
   }
 
+  if (featured) score = Math.max(score, 3.9);
   score = clamp(score, 1, 5);
   // Five stars is deliberately hard to reach: it takes a strong format plus a personal fit.
   const stars = score >= 4.7 ? 5 : score >= 3.75 ? 4 : score >= 2.9 ? 3 : score >= 2 ? 2 : 1;
