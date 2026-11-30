@@ -52,6 +52,7 @@ export const sources: Source[] = [
   { type: "ics", key: "meetup-women-of-the-world-network", url: "https://www.meetup.com/women-of-the-world-network/events/ical/", organizer: "Women of the World Network (HI)", category: "General Professional" },
   { type: "ics", key: "meetup-thrivehi", url: "https://www.meetup.com/thrivehi/events/ical/", organizer: "ThriveHI", category: "Tech" },
   { type: "ics", key: "luma-thrivehi", url: "https://api.lu.ma/ics/get?entity=calendar&id=cal-MSOLiOSahcU6BDZ", organizer: "ThriveHI", category: "Tech" },
+  { type: "ics", key: "meetup-hub-coworking-hawaii", url: "https://www.meetup.com/hub-coworking-hawaii/events/ical/", organizer: "Hub Coworking Hawaii", category: "Startup" },
   { type: "microdata", key: "chamber-hawaii", calendarUrl: "https://business.cochawaii.org/events/calendar", organizer: "Chamber of Commerce Hawaii", category: "General Professional" },
   // { type: "eventbrite", key: "eb-example-org", orgId: "123456789", organizer: "Example Org", category: "General Professional" },
 ];
