@@ -55,7 +55,7 @@ export default function AboutPage() {
         </p>
         <ul className="mt-4 space-y-2 text-sm text-bark">
           <li><strong className="text-ink">Format.</strong> An open mixer or pau hana scores higher than a seated class, and in-person scores higher than online.</li>
-          <li><strong className="text-ink">Size and host.</strong> Small groups and established hosts such as the Chamber get a lift.</li>
+          <li><strong className="text-ink">Size and host.</strong> Small groups and established hosts such as the Chamber get a lift. A few featured partners, such as Hawaii Angels, get an extra lift and are marked &quot;Featured partner&quot;.</li>
           <li><strong className="text-ink">You.</strong> If you&apos;ve told us your profession and goals, the topic and format are weighed against them.</li>
         </ul>
         <p className="mt-4 text-sm text-bark">Every rating shows its reasons on the event page, so you can judge it for yourself. Ratings are a guide, not a guarantee of who will be in the room.</p>
