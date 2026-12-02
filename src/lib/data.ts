@@ -282,7 +282,7 @@ interface EventRow {
   venue: string; city: string; address: string | null; organizer: string; source_url: string;
   registration_url: string | null; price: string | null; note: string | null;
   category: Event["category"]; featured: boolean; placeholder: boolean; lat: number | null; lng: number | null;
-  source: string | null;
+  source: string | null; image_url: string | null;
 }
 
 /**
@@ -315,7 +315,7 @@ const fromRow = (r: EventRow): Event => {
   address: r.address ?? (unknownVenue ? d?.address : undefined), organizer: r.organizer, source_url: r.source_url,
   club_id: clubFor(r, d?.club_id), online: d?.online || /^(zoom|online|virtual|webinar)\b/i.test(r.venue) || undefined,
   registration_url: r.registration_url ?? undefined, price: r.price ?? undefined, note: r.note ?? undefined,
-  category: r.category, featured: r.featured, placeholder: r.placeholder || undefined,
+  category: r.category, featured: r.featured, placeholder: r.placeholder || undefined, image: r.image_url ?? undefined,
   lat: r.lat ?? (d?.online ? undefined : d?.lat), lng: r.lng ?? (d?.online ? undefined : d?.lng),
   };
 };

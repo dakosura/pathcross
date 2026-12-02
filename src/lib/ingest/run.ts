@@ -4,6 +4,10 @@ import { parseIcs } from "./ics";
 import { fetchEventbriteOrg } from "./eventbrite";
 import { fetchMicrodataCalendar } from "./microdata";
 import { sources, type Source } from "./sources";
+import { fetchOgImage } from "./og-image";
+
+/** Event pages looked up for a photo per source per run, so one run stays well inside its time limit. */
+const IMAGE_LOOKUPS = 12;
 
 export interface SourceReport { source: string; fetched: number; inserted: number; updated: number; removed: number; error?: string }
 
@@ -54,13 +58,24 @@ export async function runIngest(): Promise<SourceReport[]> {
       report.fetched = events.length;
 
       const ids = events.map((e) => e.id);
-      const { data: existing, error: selErr } = await db.from("events").select("id").in("id", ids.length ? ids : ["-"]);
+      const { data: existing, error: selErr } = await db.from("events").select("id,image_url").in("id", ids.length ? ids : ["-"]);
       if (selErr) throw selErr;
       const have = new Set((existing ?? []).map((r) => r.id as string));
+      const hasImage = new Set((existing ?? []).filter((r) => r.image_url).map((r) => r.id as string));
+
+      // Photos come from each event's own page. Only events without one are looked up, a few per run.
+      const images = new Map<string, string>();
+      const missing = events.filter((e) => !hasImage.has(e.id)).slice(0, IMAGE_LOOKUPS);
+      for (let i = 0; i < missing.length; i += 4) {
+        await Promise.all(missing.slice(i, i + 4).map(async (e) => {
+          const img = await fetchOgImage(e.source_url);
+          if (img) images.set(e.id, img);
+        }));
+      }
 
       // New rows get the adapter's category; existing rows keep any manual
       // category/featured edits (those columns are not in the update payload).
-      const fresh = events.filter((e) => !have.has(e.id)).map((e) => ({ ...row(e, s.key), category: e.category }));
+      const fresh = events.filter((e) => !have.has(e.id)).map((e) => ({ ...row(e, s.key), category: e.category, image_url: images.get(e.id) ?? null }));
       if (fresh.length) {
         const { error } = await db.from("events").insert(fresh);
         if (error) throw error;
@@ -68,7 +83,7 @@ export async function runIngest(): Promise<SourceReport[]> {
       report.inserted = fresh.length;
 
       for (const e of events.filter((e) => have.has(e.id))) {
-        const { error } = await db.from("events").update(row(e, s.key)).eq("id", e.id);
+        const { error } = await db.from("events").update({ ...row(e, s.key), ...(images.has(e.id) ? { image_url: images.get(e.id) } : {}) }).eq("id", e.id);
         if (error) throw error;
         report.updated++;
       }
