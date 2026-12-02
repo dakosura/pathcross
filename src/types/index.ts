@@ -44,6 +44,8 @@ export interface Event {
   online?: boolean;
   /** True for seed listings that are not real events yet */
   placeholder?: boolean;
+  /** Photo from the organizer's event page (https link) */
+  image?: string;
   /** Map position (optional until geocoded) */
   lat?: number;
   lng?: number;

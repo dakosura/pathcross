@@ -5,6 +5,7 @@ import { Hero } from "@/components/Hero";
 import { SectionHeading } from "@/components/SectionHeading";
 import { PersonalFeatured } from "@/components/PersonalFeatured";
 import { ThisWeek } from "@/components/ThisWeek";
+import { EventPhoto } from "@/components/EventPhoto";
 import { DateBlock } from "@/components/DateBlock";
 import { InterestIcon } from "@/components/InterestIcon";
 import { SaveButton } from "@/components/SaveButton";
@@ -37,6 +38,7 @@ export default async function Home() {
   const all = everything.filter((e) => !e.recurrence);
   const spotlight = (featured.length >= 3 ? featured : all).slice(0, 3);
   const next = all.slice(0, 5);
+  const withPhotos = all.filter((e) => e.image && !e.online).slice(0, 4);
   const stats = [
     { n: everything.length, label: "upcoming events" },
     { n: clubs.filter((c) => !c.pending).length, label: "clubs & groups listed" },
@@ -73,6 +75,24 @@ export default async function Home() {
         <SectionHeading title="This week for you" subtitle="The few events most worth your time this week, plus one weekly routine." href="/this-week" cta="Your full week" />
         <ThisWeek events={weekEvents} today={today} picks={3} />
       </section>
+
+      {withPhotos.length >= 3 && (
+        <section className="mx-auto max-w-6xl px-4 pt-16 sm:px-6 sm:pt-20">
+          <SectionHeading title="Step into the room" subtitle="A look at upcoming events around Honolulu." href="/events" cta="All events" />
+          <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            {withPhotos.map((e) => (
+              <li key={e.id} className="group relative overflow-hidden rounded-2xl bg-sand ring-1 ring-line">
+                <EventPhoto src={e.image!} alt="" className="aspect-[4/5] w-full transition duration-500 group-hover:scale-105" />
+                <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-ink/85 via-ink/40 to-transparent p-3 pt-12 text-cream sm:p-4 sm:pt-16">
+                  <p className="line-clamp-2 text-sm font-semibold leading-snug sm:text-base">{e.title}</p>
+                  <p className="mt-0.5 truncate text-xs text-cream/75">{e.location.venue}</p>
+                </div>
+                <Link href={`/events/${e.id}`} aria-label={e.title} className="absolute inset-0" />
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 sm:py-20">
         <PersonalFeatured pool={all.slice(0, 40)} fallback={spotlight} />

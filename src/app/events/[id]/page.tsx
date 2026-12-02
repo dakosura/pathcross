@@ -5,6 +5,7 @@ import { AddToCalendar } from "@/components/AddToCalendar";
 import { CategoryBadge } from "@/components/CategoryBadge";
 import { DateBlock } from "@/components/DateBlock";
 import { GoingButton } from "@/components/GoingButton";
+import { EventPhoto } from "@/components/EventPhoto";
 import { EventInsights } from "@/components/EventRating";
 import { SaveButton } from "@/components/SaveButton";
 import { SignupLink } from "@/components/SignupLink";
@@ -65,7 +66,7 @@ function eventJsonLd(ev: Event) {
       : { "@type": "Place", name: ev.location.venue, address: ev.address ?? `${ev.location.city}, HI` },
     organizer: { "@type": "Organization", name: ev.organizer, url: ev.source_url },
     performer: { "@type": "Organization", name: ev.organizer },
-    image: [`${site.url}/brand/og.jpg`],
+    image: [ev.image ?? `${site.url}/brand/og.jpg`],
     offers: eventOffer(ev),
     url: `${site.url}/events/${ev.id}`,
   };
@@ -107,6 +108,7 @@ async function Content({ params }: Pick<PageProps<"/events/[id]">, "params">) {
 
       <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 sm:px-6 md:grid-cols-3">
         <div className="md:col-span-2">
+          {ev.image && <EventPhoto src={ev.image} alt={`${ev.title} at ${ev.location.venue}`} className="mb-8 aspect-[16/9] w-full rounded-2xl" />}
           <h2 className="text-lg font-semibold">About this event</h2>
           <p className="mt-3 whitespace-pre-line leading-relaxed text-bark">{ev.description || "See the organizer's listing for details."}</p>
           {ev.note && <p className="mt-4 rounded-xl bg-clay-50 px-4 py-3 text-sm font-medium text-clay-700">{ev.note}</p>}
