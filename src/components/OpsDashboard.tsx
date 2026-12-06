@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { isIgnored, setIgnored } from "@/lib/ignore-me";
 import { sendSignInLink } from "@/lib/network";
 import { supabase } from "@/lib/supabase";
+import { MonthSweep } from "./MonthSweep";
 import { QuickAddEvent } from "./QuickAddEvent";
 
 interface Named { name: string; visitors: number }
@@ -400,6 +401,7 @@ export function OpsDashboard() {
       {!stats && !problem && <div className="mt-8 h-64 animate-pulse rounded-2xl bg-sand" />}
 
       <QuickAddEvent token={token} />
+      <MonthSweep token={token} />
 
       {stats && <Report stats={stats} />}
     </>,

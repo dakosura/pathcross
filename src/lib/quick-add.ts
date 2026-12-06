@@ -60,7 +60,7 @@ export function validateDraft(d: DraftEvent): string | null {
 const hst = () => new Date().toLocaleDateString("en-CA", { timeZone: "Pacific/Honolulu" });
 
 /** Rejects addresses that point back inside our own network. */
-function safePublicUrl(raw: string): URL | null {
+export function safePublicUrl(raw: string): URL | null {
   try {
     const u = new URL(raw);
     if (!/^https?:$/.test(u.protocol)) return null;
