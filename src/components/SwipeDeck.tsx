@@ -13,7 +13,8 @@ import { SignInForm } from "./SignInForm";
 
 interface Item { key: string; event: Event; rating: Rating; more: number }
 type Drag = { dx: number; dy: number; tilt: number; w: number; h: number };
-type Flight = { item: Item; action: SwipeAction; y: number };
+/** `speed` is the flick speed in px/ms; 0 for buttons and keys. */
+type Flight = { item: Item; action: SwipeAction; y: number; speed: number };
 
 /** Set to true to make visitors sign up by email before they can swipe. */
 const REQUIRE_SIGN_UP: boolean = false;
@@ -27,29 +28,43 @@ const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 
 const exitTransform = (action: SwipeAction, y = 0) =>
   action === "going" ? "translate(0, -130vh) rotate(-6deg)" : `translate(${action === "yes" ? "" : "-"}130vw, ${y}px) rotate(${action === "yes" ? 28 : -28}deg)`;
-const restTransform = (depth: number) => `translateY(${depth * 7}px) scale(${1 - depth * 0.04})`;
+const restTransform = (depth: number) => `translateY(${depth * 8}px) scale(${1 - depth * 0.045})`;
+/** A flick leaves as fast as it was thrown; a button press is slower so its stamp can be read. */
+const flightTime = (speed: number) => (speed ? Math.round(Math.min(420, Math.max(220, 520 / (1 + speed)))) : 480);
 
 /** The organizer's picture, sharpest copy first. Renders nothing if neither link works. */
-function Photo({ src, className }: { src: string; className: string }) {
+function Photo({ src, className, onSize }: { src: string; className: string; onSize?: (width: number, height: number) => void }) {
   const [url, setUrl] = useState<string | null>(sharper(src));
   if (!url) return null;
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={url} alt="" draggable={false} referrerPolicy="no-referrer" className={className} onError={() => setUrl(url !== src ? src : null)} />
+    <img
+      src={url} alt="" draggable={false} referrerPolicy="no-referrer" className={className}
+      onLoad={(e) => onSize?.(e.currentTarget.naturalWidth, e.currentTarget.naturalHeight)}
+      onError={() => setUrl(url !== src ? src : null)}
+    />
   );
 }
 
-/** The whole picture, never cropped (many are flyers with text), over a blurred copy of itself. */
-function Artwork({ event }: { event: Event }) {
+/**
+ * The event's picture over a blurred copy of itself. On a card, a tall photo
+ * fills the whole face; wide pictures and flyers are shown whole above the text,
+ * so their words are never cut off or covered.
+ */
+function Artwork({ event, card = false }: { event: Event; card?: boolean }) {
+  const [fill, setFill] = useState(false);
+  // Phone-shaped pictures, and any upright photo the owner uploaded, can safely be cropped to fill.
+  const size = (w: number, h: number) => setFill(card && (h / w >= 1.5 || (h > w && Boolean(event.image?.includes("/event-photos/")))));
+  const box = card ? (fill ? "inset-0 h-full object-cover" : "inset-x-0 top-14 h-[calc(100%-17rem)] object-contain") : "inset-0 h-full object-contain";
   return (
-    <div className="relative min-h-0 flex-1 overflow-hidden bg-forest">
+    <div className={`overflow-hidden bg-forest ${card ? "absolute inset-0" : "relative min-h-0 flex-1"}`}>
       {event.image ? (
         <>
-          <Photo src={event.image} className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-70 blur-2xl" />
-          <Photo src={event.image} className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
+          <Photo src={event.image} className="pointer-events-none absolute inset-0 h-full w-full scale-125 object-cover opacity-60 blur-2xl" />
+          <Photo src={event.image} onSize={size} className={`pointer-events-none absolute w-full ${box}`} />
         </>
       ) : (
-        <p style={{ backgroundColor: categoryStyle[event.category].hex }} className="absolute inset-0 grid place-content-center gap-2 p-8 text-center font-display text-3xl text-cream">
+        <p style={{ backgroundColor: categoryStyle[event.category].hex }} className={`absolute inset-0 grid place-content-center gap-2 p-8 text-center font-display text-3xl text-cream ${card ? "pb-56" : ""}`}>
           {event.category}
           {event.recurrence && <span className="font-sans text-sm font-semibold uppercase tracking-[0.18em] opacity-80">{event.recurrence}</span>}
         </p>
@@ -93,7 +108,7 @@ export function SwipeDeck({ events }: { events: Event[] }) {
   const ready = swipes !== null && net.status === "ready";
   const canSwipe = ready && (!REQUIRE_SIGN_UP || Boolean(net.user));
 
-  function decide(action: SwipeAction, y = 40) {
+  function decide(action: SwipeAction, y = 40, speed = 0) {
     const item = remaining[0];
     if (!canSwipe || !item) return;
     // Signed-in visitors get their picks saved to My Network; others keep them here.
@@ -107,8 +122,8 @@ export function SwipeDeck({ events }: { events: Event[] }) {
     set([...(swipes ?? []), { key: item.key, action, added, marked }]);
     setDrag(null);
     setReturning(null);
-    setLeaving((l) => [...l, { item, action, y }]);
-    setTimeout(() => setLeaving((l) => l.filter((f) => f.item.key !== item.key)), 450);
+    setLeaving((l) => [...l, { item, action, y, speed }]);
+    setTimeout(() => setLeaving((l) => l.filter((f) => f.item.key !== item.key)), flightTime(speed) + 40);
     navigator.vibrate?.(action === "no" ? 10 : 20);
   }
 
@@ -156,6 +171,8 @@ export function SwipeDeck({ events }: { events: Event[] }) {
     if (Math.hypot(dx, dy) > 8) g.moved = true;
     g.trail.push({ x: e.clientX, y: e.clientY, t: e.timeStamp });
     while (g.trail.length > 2 && e.timeStamp - g.trail[0].t > 100) g.trail.shift();
+    const past = (x: number, y: number, d: Drag) => (-y > Math.abs(x) ? -y > d.h * 0.2 : Math.abs(x) > d.w * 0.26);
+    if (drag && past(dx, dy, drag) && !past(drag.dx, drag.dy, drag)) navigator.vibrate?.(8);
     setDrag((d) => d && { ...d, dx, dy });
   }
   function up(e: PointerEvent<HTMLElement>, cancelled = false) {
@@ -171,12 +188,12 @@ export function SwipeDeck({ events }: { events: Event[] }) {
     const from = g.trail[0], dt = Math.max(16, e.timeStamp - from.t);
     const vx = (e.clientX - from.x) / dt, vy = (e.clientY - from.y) / dt;
     if (-dy > Math.abs(dx)) {
-      if (-dy > d.h * 0.2 || (vy < -0.7 && -dy > 40)) decide("going");
+      if (-dy > d.h * 0.2 || (vy < -0.7 && -dy > 40)) decide("going", 0, Math.abs(vy));
       return;
     }
     const flicked = Math.abs(vx) > 0.4 && Math.abs(dx) > 30 && Math.sign(vx) === Math.sign(dx);
     const flickedBack = Math.abs(vx) > 0.3 && Math.sign(vx) !== Math.sign(dx);
-    if ((Math.abs(dx) > d.w * 0.26 && !flickedBack) || flicked) decide(dx > 0 ? "yes" : "no", dy * 1.6);
+    if ((Math.abs(dx) > d.w * 0.26 && !flickedBack) || flicked) decide(dx > 0 ? "yes" : "no", dy * 1.6, Math.abs(vx));
   }
 
   // Cards to draw: ones still flying away, then the top three of the deck.
@@ -187,26 +204,31 @@ export function SwipeDeck({ events }: { events: Event[] }) {
   const upShare = drag && -drag.dy > Math.abs(drag.dx);
   const pull = drag ? Math.min(1, Math.hypot(drag.dx, drag.dy) / (drag.w * 0.4)) : 0;
   const open = detail ? byKey.get(detail) : undefined;
+  const lean = {
+    yes: drag && !upShare ? Math.min(1, Math.max(0, drag.dx / (drag.w * 0.26))) : 0,
+    no: drag && !upShare ? Math.min(1, Math.max(0, -drag.dx / (drag.w * 0.26))) : 0,
+    going: drag && upShare ? Math.min(1, -drag.dy / (drag.h * 0.2)) : 0,
+  };
 
   if (REQUIRE_SIGN_UP && ready && !net.user) return <SignUpGate preview={items[0]} count={items.length} />;
 
   return (
-    <div className="fixed inset-0 z-[35] flex justify-center overflow-hidden bg-sand">
+    <div className="fixed inset-x-0 top-0 z-[35] flex h-[100dvh] justify-center overflow-hidden bg-sand">
       <div className="relative flex h-full w-full max-w-[430px] flex-col bg-cream pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
-        <header className="px-4 pb-2 pt-3">
+        <header className="px-3 pb-1.5 pt-2">
           <div className="flex items-center justify-between">
             <Link href="/" className="font-display text-xl font-semibold text-ink">Path<span className="text-clay-700">Cross</span></Link>
             <span className="text-sm font-semibold tabular-nums text-moss">{canSwipe && items.length ? `${Math.min(history.length + 1, items.length)} / ${items.length}` : ""}</span>
-            <button type="button" onClick={() => setListOpen(true)} className="rounded-full bg-card px-3 py-1.5 text-sm font-bold shadow-sm">
-              Shortlist <span className="ml-1 rounded-full bg-forest px-1.5 text-xs text-cream">{shortlist.length}</span>
+            <button type="button" onClick={() => setListOpen(true)} className="flex h-10 items-center gap-1.5 rounded-full bg-card px-3.5 text-sm font-bold shadow-sm transition active:scale-95">
+              Shortlist <span key={shortlist.length} className="swipe-bump grid h-5 min-w-5 place-items-center rounded-full bg-forest px-1 text-xs text-cream">{shortlist.length}</span>
             </button>
           </div>
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-line">
+          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line">
             <div className="h-full bg-forest transition-[width] duration-300" style={{ width: `${items.length ? (history.length / items.length) * 100 : 0}%` }} />
           </div>
         </header>
 
-        <div className="relative mx-2.5 min-h-0 flex-1">
+        <div className="relative mx-2 min-h-0 flex-1">
           {canSwipe && stack.map(({ item, depth, flight }) => {
             const { event, rating, key, more } = item;
             const top = !flight && depth === 0;
@@ -219,9 +241,10 @@ export function SwipeDeck({ events }: { events: Event[] }) {
                 };
             if (drag && !flight) style.transition = "none";
             if (returning?.key === key) style["--from"] = exitTransform(returning.action);
-            const yes = flight ? Number(flight.action === "yes") : top && drag && !upShare ? Math.min(1, Math.max(0, drag.dx / (drag.w * 0.26))) : 0;
-            const no = flight ? Number(flight.action === "no") : top && drag && !upShare ? Math.min(1, Math.max(0, -drag.dx / (drag.w * 0.26))) : 0;
-            const going = flight ? Number(flight.action === "going") : top && drag && upShare ? Math.min(1, -drag.dy / (drag.h * 0.2)) : 0;
+            if (flight) style.transition = `transform ${flightTime(flight.speed)}ms ${flight.speed ? "cubic-bezier(.2,.6,.4,1)" : "cubic-bezier(.45,.05,.6,.9)"}`;
+            const yes = flight ? Number(flight.action === "yes") : top ? lean.yes : 0;
+            const no = flight ? Number(flight.action === "no") : top ? lean.no : 0;
+            const going = flight ? Number(flight.action === "going") : top ? lean.going : 0;
             return (
               <article
                 key={key}
@@ -231,21 +254,25 @@ export function SwipeDeck({ events }: { events: Event[] }) {
                 onPointerUp={top ? (e) => up(e) : undefined}
                 onPointerCancel={top ? (e) => up(e, true) : undefined}
                 onAnimationEnd={() => setReturning(null)}
-                className={`swipe-card absolute inset-x-0 bottom-3.5 top-0 flex touch-none select-none flex-col overflow-hidden rounded-[22px] bg-ink text-white shadow-xl ${returning?.key === key ? "swipe-return" : ""}`}
+                className={`swipe-card absolute inset-x-0 bottom-4 top-0 touch-none select-none overflow-hidden [-webkit-touch-callout:none] rounded-[22px] bg-ink text-white shadow-xl ${returning?.key === key ? "swipe-return" : ""}`}
               >
-                <Artwork event={event} />
-                <Stamp show={yes} className="left-4 top-5 -rotate-[14deg] text-[#3ddc84]">INTERESTED</Stamp>
-                <Stamp show={no} className="right-4 top-5 rotate-[14deg] text-[#ff6b74]">PASS</Stamp>
+                <Artwork event={event} card />
+                <span className="absolute left-3.5 top-3.5 rounded-full bg-black/60 px-3 py-1.5 text-xs font-bold backdrop-blur">{event.category}</span>
+                <Stamp show={yes} className="left-4 top-16 -rotate-[14deg] text-[#3ddc84]">INTERESTED</Stamp>
+                <Stamp show={no} className="right-4 top-16 rotate-[14deg] text-[#ff6b74]">PASS</Stamp>
                 <Stamp show={going} className="left-1/2 top-1/3 -translate-x-1/2 whitespace-nowrap text-[#6fd0ff]">GOING</Stamp>
-                <div className="shrink-0 px-4 pb-4 pt-3">
-                  <p className="flex justify-between gap-2 text-xs font-bold">
-                    <span className="rounded-full bg-white/15 px-2.5 py-1">{event.category}</span>
-                    <span className="py-1 tracking-wider text-[#ffd25a]" aria-label={`${rating.stars} of 5 stars`}>{stars(rating.stars)}</span>
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-4 pb-4 pt-14 [text-shadow:0_1px_6px_rgba(0,0,0,0.6)]">
+                  <h2 className="line-clamp-2 font-display text-[1.75rem] font-semibold leading-[1.12] [@media(max-height:700px)]:text-2xl">{event.title}</h2>
+                  <p className="mt-2 text-[0.95rem] font-semibold">{whenLine(event)}{more ? ` · +${more} more` : ""}</p>
+                  <p className="truncate text-[0.95rem]">{venueLine(event)}</p>
+                  <p className="mt-2 flex items-center gap-2 text-sm font-semibold">
+                    <span className="tracking-wider text-[#ffd25a]" aria-label={`${rating.stars} of 5 stars`}>{stars(rating.stars)}</span>
+                    <span className="truncate">{rating.summary}</span>
                   </p>
-                  <h2 className="mt-2 line-clamp-2 font-display text-2xl font-semibold leading-tight">{event.title}</h2>
-                  <p className="mt-1.5 text-sm font-semibold">{whenLine(event)}{more ? ` · +${more} more` : ""}</p>
-                  <p className="truncate text-sm">{venueLine(event)}</p>
-                  <p className="mt-1.5 line-clamp-2 text-sm text-white/75">{rating.reasons[0] ?? rating.summary}</p>
+                  <div className="mt-0.5 flex items-center gap-3">
+                    <p className="min-w-0 flex-1 truncate text-sm text-white/75">{rating.reasons[0] ?? rating.tip}</p>
+                    <span aria-hidden="true" className="grid h-7 w-7 shrink-0 place-items-center rounded-full border-2 border-white/80 font-serif text-sm font-bold italic">i</span>
+                  </div>
                 </div>
               </article>
             );
@@ -270,18 +297,18 @@ export function SwipeDeck({ events }: { events: Event[] }) {
           )}
         </div>
 
-        <nav className="flex items-center justify-center gap-5 pb-3 pt-1" aria-label="Swipe actions">
-          <Action label="Undo last swipe" onClick={undo} disabled={!canSwipe || !history.length} small color="text-[#d99a1c]">
+        <nav className="flex items-center justify-center gap-4 pb-3 pt-0.5" aria-label="Swipe actions">
+          <Action label="Undo last swipe" onClick={undo} disabled={!canSwipe || !history.length} size="sm" tone="bg-white text-[#c4880f]">
             <path d="M4 4v6h6M4.5 10a8 8 0 1 1 .7 7" />
           </Action>
-          <Action label="Pass" onClick={() => decide("no")} disabled={!canSwipe || !remaining.length} color="text-[#e5484d]">
+          <Action label="Pass" onClick={() => decide("no")} disabled={!canSwipe || !remaining.length} size="lg" lean={lean.no} tone="bg-white text-[#e5484d]">
             <path d="M6 6l12 12M18 6L6 18" />
           </Action>
-          <Action label="I'm going" onClick={() => decide("going")} disabled={!canSwipe || !remaining.length} small color="text-[#2f8fc8]">
-            <path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17.1 6.4 20.2l1.2-6.3L3 9.6l6.3-.8z" />
+          <Action label="Interested" onClick={() => decide("yes")} disabled={!canSwipe || !remaining.length} size="xl" lean={lean.yes} tone="bg-[#23a862] text-white">
+            <path fill="currentColor" d="M12 20s-8-5-8-11a4.4 4.4 0 0 1 8-2.5A4.4 4.4 0 0 1 20 9c0 6-8 11-8 11z" />
           </Action>
-          <Action label="Interested" onClick={() => decide("yes")} disabled={!canSwipe || !remaining.length} color="text-[#23a862]">
-            <path d="M12 20s-8-5-8-11a4.4 4.4 0 0 1 8-2.5A4.4 4.4 0 0 1 20 9c0 6-8 11-8 11z" />
+          <Action label="I'm going" onClick={() => decide("going")} disabled={!canSwipe || !remaining.length} size="md" lean={lean.going} tone="bg-white text-[#2f8fc8]">
+            <path fill="currentColor" d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17.1 6.4 20.2l1.2-6.3L3 9.6l6.3-.8z" />
           </Action>
         </nav>
 
@@ -364,9 +391,17 @@ function Panel({ title, onClose, children }: { title: string; onClose: () => voi
   );
 }
 
-function Action({ label, onClick, disabled, small, color, children }: { label: string; onClick: () => void; disabled: boolean; small?: boolean; color: string; children: ReactNode }) {
+const BUTTON = {
+  sm: "h-12 w-12",
+  md: "h-14 w-14",
+  lg: "h-16 w-16 [@media(max-height:700px)]:h-14 [@media(max-height:700px)]:w-14",
+  xl: "h-20 w-20 [@media(max-height:700px)]:h-16 [@media(max-height:700px)]:w-16",
+};
+
+/** `lean` (0 to 1) swells the button as the card is dragged toward its choice. */
+function Action({ label, onClick, disabled, size, lean = 0, tone, children }: { label: string; onClick: () => void; disabled: boolean; size: keyof typeof BUTTON; lean?: number; tone: string; children: ReactNode }) {
   return (
-    <button type="button" aria-label={label} onClick={onClick} disabled={disabled} className={`grid place-items-center rounded-full bg-white shadow-lg transition active:scale-90 disabled:opacity-35 ${small ? "h-12 w-12" : "h-16 w-16"} ${color}`}>
+    <button type="button" aria-label={label} onClick={onClick} disabled={disabled} style={lean ? { transform: `scale(${1 + lean * 0.18})` } : undefined} className={`grid shrink-0 touch-manipulation select-none place-items-center rounded-full shadow-[0_6px_18px_rgba(42,36,25,0.2)] transition duration-150 active:scale-[0.82] disabled:opacity-35 ${BUTTON[size]} ${tone}`}>
       <svg viewBox="0 0 24 24" className="h-1/2 w-1/2" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{children}</svg>
     </button>
   );

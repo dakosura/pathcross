@@ -80,3 +80,5 @@
 .swipe-card { transition: transform 0.42s cubic-bezier(0.2, 1.3, 0.35, 1); }
 .swipe-return { animation: swipe-return 0.45s cubic-bezier(0.2, 1.2, 0.35, 1); }
 @keyframes swipe-return { from { transform: var(--from); } }
+.swipe-bump { animation: swipe-bump 0.35s cubic-bezier(0.2, 1.4, 0.35, 1); }
+@keyframes swipe-bump { 40% { transform: scale(1.35); } }
