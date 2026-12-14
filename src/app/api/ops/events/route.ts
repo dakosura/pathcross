@@ -11,16 +11,19 @@ export async function POST(request: Request) {
     const admin = await requireAdmin(request);
     if ("error" in admin) return admin.error;
 
-    const d = cleanDraft(await request.json());
+    const body = await request.json();
+    const d = cleanDraft(body);
+    // From the month sweep: the "event link" is a listing page shared by many events, so it can't prove a duplicate and its photo isn't this event's.
+    const shared = (body as { shared_link?: unknown } | null)?.shared_link === true;
     const problem = validateDraft(d);
     if (problem) return json({ error: "invalid", message: problem }, 422);
 
     // Already listed (same link, or same title on the same day)? Ignore it and say so.
-    const dup = await findExisting([d.source_url, d.registration_url], d.title, d.date);
+    const dup = await findExisting(shared ? [] : [d.source_url, d.registration_url], d.title, d.date);
     if (dup) return json({ duplicate: dup });
 
     const id = eventId(d);
-    const image_url = (await fetchOgImage(d.source_url)) ?? null;
+    const image_url = shared ? null : ((await fetchOgImage(d.source_url)) ?? null);
     const { error } = await adminClient().from("events").upsert({
       id, source: "manual", external_id: id, status: "active", last_seen: new Date().toISOString(),
       title: d.title, description: d.description, date: d.date, start_time: d.start_time, end_time: d.end_time,
