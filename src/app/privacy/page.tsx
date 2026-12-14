@@ -15,7 +15,7 @@ export default function PrivacyPage() {
       <h2>What we collect</h2>
       <p>You can browse events, the calendar and Clubs &amp; Programs without giving us anything. We collect information only in these cases:</p>
       <ul>
-        <li><strong>Your email address</strong>, when you create a login for My Network or to use the swipe page. We use it to send you sign-in links, and we may email you about your account or PathCross. Our site owner can see the list of account emails.</li>
+        <li><strong>Your email address</strong>, when you create a login for My Network. We use it to send you sign-in links, and we may email you about your account or PathCross. Our site owner can see the list of account emails.</li>
         <li><strong>Your My Network picks</strong>: the events and clubs you add. They are stored with your account so your map is available on any device. If you mark an event as one you&apos;re going to or attended, we store that too.</li>
         <li><strong>Your private event notes and rating answers</strong>: if you jot who you met at an event, that note is stored with your account and only you can read it through the site. If you say whether an event&apos;s networking rating was accurate, we keep your answer to improve future ratings.</li>
         <li><strong>Listing requests</strong>: if you send us a club, event or network through the List your event form, we store what you enter, including your name and email address (and phone number, if you give one), so we can review the listing and contact you. Only the site owner sees it. We delete it if you ask.</li>
