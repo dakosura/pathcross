@@ -55,7 +55,7 @@ function Artwork({ event, card = false }: { event: Event; card?: boolean }) {
   const [fill, setFill] = useState(false);
   // Phone-shaped pictures, and any upright photo the owner uploaded, can safely be cropped to fill.
   const size = (w: number, h: number) => setFill(card && (h / w >= 1.5 || (h > w && Boolean(event.image?.includes("/event-photos/")))));
-  const box = card ? (fill ? "inset-0 h-full object-cover" : "inset-x-0 top-14 h-[calc(100%-17rem)] object-contain") : "inset-0 h-full object-contain";
+  const box = card ? (fill ? "inset-0 h-full object-cover" : "inset-x-0 top-28 h-[calc(100%-20.5rem)] object-contain") : "inset-0 h-full object-contain";
   return (
     <div className={`overflow-hidden bg-forest ${card ? "absolute inset-0" : "relative min-h-0 flex-1"}`}>
       {event.image ? (
@@ -210,25 +210,28 @@ export function SwipeDeck({ events }: { events: Event[] }) {
     going: drag && upShare ? Math.min(1, -drag.dy / (drag.h * 0.2)) : 0,
   };
 
+  // While a card is up, the top bar floats on the photo in white.
+  const onCard = canSwipe && remaining.length > 0;
+
   if (REQUIRE_SIGN_UP && ready && !net.user) return <SignUpGate preview={items[0]} count={items.length} />;
 
   return (
     <div className="fixed inset-x-0 top-0 z-[35] flex h-[100dvh] justify-center overflow-hidden bg-sand">
       <div className="relative flex h-full w-full max-w-[430px] flex-col bg-cream pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
-        <header className="px-3 pb-1.5 pt-2">
-          <div className="flex items-center justify-between">
-            <Link href="/" className="font-display text-xl font-semibold text-ink">Path<span className="text-clay-700">Cross</span></Link>
-            <span className="text-sm font-semibold tabular-nums text-moss">{canSwipe && items.length ? `${Math.min(history.length + 1, items.length)} / ${items.length}` : ""}</span>
-            <button type="button" onClick={() => setListOpen(true)} className="flex h-10 items-center gap-1.5 rounded-full bg-card px-3.5 text-sm font-bold shadow-sm transition active:scale-95">
+        <header className={`pointer-events-none absolute inset-x-0 top-0 z-20 px-3.5 pt-[calc(env(safe-area-inset-top)+0.6rem)] ${onCard ? "text-white [text-shadow:0_1px_6px_rgba(0,0,0,0.6)]" : "text-ink"}`}>
+          <div className={`h-[3px] overflow-hidden rounded-full ${onCard ? "bg-white/35" : "bg-line"}`}>
+            <div className={`h-full transition-[width] duration-300 ${onCard ? "bg-white" : "bg-forest"}`} style={{ width: `${items.length ? (history.length / items.length) * 100 : 0}%` }} />
+          </div>
+          <div className="mt-2 flex items-center justify-between">
+            <Link href="/" className="pointer-events-auto font-display text-lg font-semibold">Path<span className={onCard ? "text-[#f0b98c]" : "text-clay-700"}>Cross</span></Link>
+            <span className="text-sm font-semibold tabular-nums">{canSwipe && items.length ? `${Math.min(history.length + 1, items.length)} / ${items.length}` : ""}</span>
+            <button type="button" onClick={() => setListOpen(true)} className="pointer-events-auto flex h-11 items-center gap-1.5 rounded-full bg-card px-3.5 text-sm font-bold text-ink shadow-md transition [text-shadow:none] active:scale-95">
               Shortlist <span key={shortlist.length} className="swipe-bump grid h-5 min-w-5 place-items-center rounded-full bg-forest px-1 text-xs text-cream">{shortlist.length}</span>
             </button>
           </div>
-          <div className="mt-1.5 h-1 overflow-hidden rounded-full bg-line">
-            <div className="h-full bg-forest transition-[width] duration-300" style={{ width: `${items.length ? (history.length / items.length) * 100 : 0}%` }} />
-          </div>
         </header>
 
-        <div className="relative mx-2 min-h-0 flex-1">
+        <div className="relative mx-1 mt-1 min-h-0 flex-1">
           {canSwipe && stack.map(({ item, depth, flight }) => {
             const { event, rating, key, more } = item;
             const top = !flight && depth === 0;
@@ -254,12 +257,13 @@ export function SwipeDeck({ events }: { events: Event[] }) {
                 onPointerUp={top ? (e) => up(e) : undefined}
                 onPointerCancel={top ? (e) => up(e, true) : undefined}
                 onAnimationEnd={() => setReturning(null)}
-                className={`swipe-card absolute inset-x-0 bottom-4 top-0 touch-none select-none overflow-hidden [-webkit-touch-callout:none] rounded-[22px] bg-ink text-white shadow-xl ${returning?.key === key ? "swipe-return" : ""}`}
+                className={`swipe-card absolute inset-x-0 bottom-2.5 top-0 touch-none select-none overflow-hidden [-webkit-touch-callout:none] rounded-[18px] bg-ink text-white shadow-xl ${returning?.key === key ? "swipe-return" : ""}`}
               >
                 <Artwork event={event} card />
-                <span className="absolute left-3.5 top-3.5 rounded-full bg-black/60 px-3 py-1.5 text-xs font-bold backdrop-blur">{event.category}</span>
-                <Stamp show={yes} className="left-4 top-16 -rotate-[14deg] text-[#3ddc84]">INTERESTED</Stamp>
-                <Stamp show={no} className="right-4 top-16 rotate-[14deg] text-[#ff6b74]">PASS</Stamp>
+                <div className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/70 to-transparent" />
+                <span className="absolute left-3.5 top-[4.5rem] rounded-full bg-black/60 px-3 py-1.5 text-xs font-bold backdrop-blur">{event.category}</span>
+                <Stamp show={yes} className="left-4 top-32 -rotate-[14deg] text-[#3ddc84]">INTERESTED</Stamp>
+                <Stamp show={no} className="right-4 top-32 rotate-[14deg] text-[#ff6b74]">PASS</Stamp>
                 <Stamp show={going} className="left-1/2 top-1/3 -translate-x-1/2 whitespace-nowrap text-[#6fd0ff]">GOING</Stamp>
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black via-black/80 to-transparent px-4 pb-4 pt-14 [text-shadow:0_1px_6px_rgba(0,0,0,0.6)]">
                   <h2 className="line-clamp-2 font-display text-[1.75rem] font-semibold leading-[1.12] [@media(max-height:700px)]:text-2xl">{event.title}</h2>
@@ -278,7 +282,7 @@ export function SwipeDeck({ events }: { events: Event[] }) {
             );
           })}
           {canSwipe && !remaining.length && (
-            <div className="rise flex h-full flex-col items-center justify-center px-6 text-center">
+            <div className="rise flex h-full flex-col items-center justify-center px-6 pt-16 text-center">
               {items.length ? (
                 <>
                   <p className="font-display text-8xl font-semibold text-forest">{shortlist.length}</p>
