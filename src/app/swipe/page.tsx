@@ -5,7 +5,7 @@ import { addDays } from "@/lib/recurring";
 
 export const metadata: Metadata = {
   title: "Swipe events",
-  description: "Sign up with your email, then swipe through Honolulu's upcoming networking events and build your shortlist.",
+  description: "Swipe through Honolulu's upcoming networking events and build your shortlist.",
 };
 
 /** How far ahead the deck looks. */
