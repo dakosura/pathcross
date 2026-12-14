@@ -3,6 +3,7 @@ import type { Event } from "@/types";
 import { supabase } from "./supabase";
 import { addDays, datesBetween, occurrence, splitOccurrenceId, occursOn, type Series } from "./recurring";
 import { series } from "./weekly-events";
+import { photoKey } from "./photo-key";
 
 const CHAMBER = "Chamber of Commerce Hawaii";
 
@@ -406,16 +407,32 @@ export async function getToday(): Promise<string> {
 
 const byTime = (a: Event, b: Event) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time);
 
+/** Photos the owner chose on /ops, by photoKey. Empty if there are none or they can't be read. */
+async function loadPhotos(): Promise<[string, string][]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("events");
+  if (!supabase) return [];
+  const { data, error } = await supabase.from("event_photos").select("key,url");
+  return error || !data ? [] : data.map((r) => [r.key as string, r.url as string]);
+}
+
+/** Puts the owner's chosen photo in place of the organizer's. */
+async function withPhotos(list: Event[]): Promise<Event[]> {
+  const chosen = new Map(await loadPhotos());
+  return list.map((e) => { const url = chosen.get(photoKey(e)); return url ? { ...e, image: url } : e; });
+}
+
 /** One-off events plus the next date of each repeating event. */
 export async function getEvents(): Promise<Event[]> {
   const [oneOff, weekly] = await Promise.all([loadUpcoming(), loadWeekly()]);
-  return [...oneOff, ...weekly.next.map((n) => n.event)].sort(byTime);
+  return withPhotos([...oneOff, ...weekly.next.map((n) => n.event)].sort(byTime));
 }
 
 /** One-off events plus every date of every repeating event for the next ten weeks. */
 export async function getCalendarEvents(): Promise<Event[]> {
   const [oneOff, weekly] = await Promise.all([loadUpcoming(), loadWeekly()]);
-  return [...oneOff, ...weekly.all].sort(byTime);
+  return withPhotos([...oneOff, ...weekly.all].sort(byTime));
 }
 
 /** Every repeating event with its next date, soonest first. */
