@@ -19,6 +19,7 @@ export default function CookiesPage() {
         <tbody>
           <tr><td><code>sb-…-auth-token</code></td><td>Keeps you signed in to My Network.</td><td>You sign out.</td></tr>
           <tr><td><code>pathcross.network.pending</code></td><td>Remembers the item you clicked &quot;Add to My Network&quot; on while you sign in.</td><td>You sign in.</td></tr>
+          <tr><td><code>pathcross.swipes.v1</code></td><td>Remembers the events you swiped on the swipe page, so you don&apos;t see them again.</td><td>You choose &quot;Start over&quot; or clear your browser data.</td></tr>
           <tr><td><code>pathcross.consent.v1</code></td><td>Remembers your cookie choice so we don&apos;t ask again.</td><td>You change it or clear your browser data.</td></tr>
         </tbody>
       </table>

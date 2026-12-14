@@ -339,7 +339,9 @@ async function loadUpcoming(): Promise<Event[]> {
       // Hand-edited listings win over the imported copy of the same event.
       const curated = new Set(realEvents.flatMap((e) => [e.id, e.source_url]));
       const db = (data as EventRow[]).map(fromRow).filter((e) => !curated.has(e.id) && !curated.has(e.source_url));
-      list = [...realEvents, ...db];
+      // ...but keep the photo the import found for it.
+      const photos = new Map((data as EventRow[]).filter((r) => r.image_url).map((r) => [r.source_url, r.image_url!]));
+      list = [...realEvents.map((e) => ({ ...e, image: e.image ?? photos.get(e.source_url) })), ...db];
     }
   }
   return list.filter((e) => e.date >= today);
