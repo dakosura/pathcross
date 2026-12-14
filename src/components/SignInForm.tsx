@@ -6,13 +6,13 @@ import { hasProfile } from "@/lib/profile";
 import { ProfileFields } from "./ProfileFields";
 
 /** Passwordless sign-in: emails a one-time link. First use creates the account. */
-export function SignInForm({ autoFocus = false }: { autoFocus?: boolean }) {
+export function SignInForm({ autoFocus = false, redirectPath, foldAbout = false }: { autoFocus?: boolean; redirectPath?: string; foldAbout?: boolean }) {
   const [email, setEmail] = useState("");
   const [phase, setPhase] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
   const { profile, saveProfile } = useNetwork();
   // Open for newcomers; folded away once this browser already has answers.
-  const [aboutOpen, setAboutOpen] = useState(() => !hasProfile(profile));
+  const [aboutOpen, setAboutOpen] = useState(() => !foldAbout && !hasProfile(profile));
 
   if (phase === "sent") {
     return (
@@ -30,7 +30,7 @@ export function SignInForm({ autoFocus = false }: { autoFocus?: boolean }) {
         e.preventDefault();
         setError(null);
         setPhase("sending");
-        const problem = await sendSignInLink(email.trim());
+        const problem = await sendSignInLink(email.trim(), redirectPath);
         if (problem) { setError(problem); setPhase("idle"); } else setPhase("sent");
       }}
       className="space-y-3"

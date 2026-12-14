@@ -210,7 +210,8 @@ export function NetworkMap({ events, past, today, clubs }: { events: Event[]; pa
         <div className="border-b border-line px-5 pb-4 pt-6">
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-clay-700">Oʻahu</p>
           <h1 className="mt-1 text-3xl font-semibold">My Network</h1>
-          <p className="mt-2 text-sm text-bark">Your map of Oʻahu. Add the clubs you belong to and the events you&apos;re going to, and each one lands here as a pin.</p>
+          <p className="mt-2 text-sm text-bark">Clubs and events you&apos;re part of or attend regularly, as pins on your map of Oʻahu.</p>
+          <p className="mt-2 text-sm text-bark">Still deciding? Events you swipe on stay in your <Link href="/swipe" className="font-semibold text-clay-700 hover:underline">Swipe shortlist</Link>, not here.</p>
           {user && (
             <>
           <div className="mt-4 flex items-center justify-between gap-3 text-sm">
@@ -292,7 +293,7 @@ export function NetworkMap({ events, past, today, clubs }: { events: Event[]; pa
         {ready && pins.length === 0 && (
           <div className="pointer-events-none absolute inset-x-0 bottom-6 flex justify-center px-4">
             <p className="rise rounded-full bg-forest/95 px-5 py-2.5 text-center text-sm font-medium text-cream shadow-xl">
-              {seeAll ? "None of the available listings have a map pin yet." : !user ? "Sign in, then tap a club or event to place it on your map. Or tick See all? to browse everything." : total > 0 ? "Your picks are online or don't have a map pin yet." : "Your map is empty. Tap a club or event to place it here."}
+              {seeAll ? "None of the available listings have a map pin yet." : !user ? "Sign in, then add the clubs and events you’re part of. Or tick See all? to browse everything." : total > 0 ? "Your picks are online or don't have a map pin yet." : "Your map is empty. Add a club or event you’re part of."}
             </p>
           </div>
         )}

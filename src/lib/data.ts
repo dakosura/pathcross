@@ -3,6 +3,7 @@ import type { Event } from "@/types";
 import { supabase } from "./supabase";
 import { addDays, datesBetween, occurrence, splitOccurrenceId, occursOn, type Series } from "./recurring";
 import { series } from "./weekly-events";
+import { photoKey } from "./photo-key";
 
 const CHAMBER = "Chamber of Commerce Hawaii";
 
@@ -177,6 +178,41 @@ const realEvents: Event[] = [
     lng: -157.82575,
   },
   {
+    id: "sme-honolulu-holiday-party-dec15",
+    title: "SME Honolulu Holiday Party",
+    category: "General Professional",
+    date: "2026-12-15",
+    start_time: "17:00",
+    end_time: "20:30",
+    location: { venue: "Dave & Buster's Ala Moana", city: "Honolulu" },
+    address: "1450 Ala Moana Blvd., Honolulu, HI 96814",
+    organizer: "SME Honolulu",
+    source_url: "https://www.eventbrite.com/e/sme-holiday-party-tickets-2005822307517",
+    city: "Honolulu",
+    featured: false,
+    price: "About $50–55 for members · $55–61 for non-members",
+    description:
+      "A holiday networking party for sales and marketing professionals, mixing speed networking with a Secret Santa gift swap ($15–20 gift), an ugly sweater contest and dessert sharing.",
+  },
+  {
+    id: "chamber-sba-regulatory-roundtable-dec17",
+    club_id: "chamber-hawaii",
+    title: "Regulatory Roundtable with SBA Office of Advocacy",
+    category: "General Professional",
+    date: "2026-12-17",
+    start_time: "14:00",
+    end_time: "16:00",
+    location: { venue: "Central Pacific Bank, Oceans 20 (Waimea Room)", city: "Honolulu" },
+    address: "1099 Alakea St., Honolulu, HI 96813",
+    organizer: `${CHAMBER} with the SBA Office of Advocacy`,
+    source_url: "https://business.cochawaii.org/events/details/regulatory-roundtable-with-sba-office-of-advocacy-1114932",
+    city: "Honolulu",
+    featured: false,
+    note: "Chamber members only. Parking is at Alii Place.",
+    description:
+      "A members-only roundtable with Steve Owen, the Hawaiʻi and Region 9 Advocate for the SBA Office of Advocacy. It covers federal regulations that affect small businesses, with time to network afterward.",
+  },
+  {
     id: "brew-house-all-white-dec6",
     title: "Brew & House Hawaii: All White Edition",
     category: "Community",
@@ -339,7 +375,9 @@ async function loadUpcoming(): Promise<Event[]> {
       // Hand-edited listings win over the imported copy of the same event.
       const curated = new Set(realEvents.flatMap((e) => [e.id, e.source_url]));
       const db = (data as EventRow[]).map(fromRow).filter((e) => !curated.has(e.id) && !curated.has(e.source_url));
-      list = [...realEvents, ...db];
+      // ...but keep the photo the import found for it.
+      const photos = new Map((data as EventRow[]).filter((r) => r.image_url).map((r) => [r.source_url, r.image_url!]));
+      list = [...realEvents.map((e) => ({ ...e, image: e.image ?? photos.get(e.source_url) })), ...db];
     }
   }
   return list.filter((e) => e.date >= today);
@@ -404,16 +442,32 @@ export async function getToday(): Promise<string> {
 
 const byTime = (a: Event, b: Event) => a.date.localeCompare(b.date) || a.start_time.localeCompare(b.start_time);
 
+/** Photos the owner chose on /ops, by photoKey. Empty if there are none or they can't be read. */
+async function loadPhotos(): Promise<[string, string][]> {
+  "use cache";
+  cacheLife("hours");
+  cacheTag("events");
+  if (!supabase) return [];
+  const { data, error } = await supabase.from("event_photos").select("key,url");
+  return error || !data ? [] : data.map((r) => [r.key as string, r.url as string]);
+}
+
+/** Puts the owner's chosen photo in place of the organizer's. */
+async function withPhotos(list: Event[]): Promise<Event[]> {
+  const chosen = new Map(await loadPhotos());
+  return list.map((e) => { const url = chosen.get(photoKey(e)); return url ? { ...e, image: url } : e; });
+}
+
 /** One-off events plus the next date of each repeating event. */
 export async function getEvents(): Promise<Event[]> {
   const [oneOff, weekly] = await Promise.all([loadUpcoming(), loadWeekly()]);
-  return [...oneOff, ...weekly.next.map((n) => n.event)].sort(byTime);
+  return withPhotos([...oneOff, ...weekly.next.map((n) => n.event)].sort(byTime));
 }
 
 /** One-off events plus every date of every repeating event for the next ten weeks. */
 export async function getCalendarEvents(): Promise<Event[]> {
   const [oneOff, weekly] = await Promise.all([loadUpcoming(), loadWeekly()]);
-  return [...oneOff, ...weekly.all].sort(byTime);
+  return withPhotos([...oneOff, ...weekly.all].sort(byTime));
 }
 
 /** Every repeating event with its next date, soonest first. */

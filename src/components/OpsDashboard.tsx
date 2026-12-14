@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from "react";
 import { isIgnored, setIgnored } from "@/lib/ignore-me";
 import { sendSignInLink } from "@/lib/network";
 import { supabase } from "@/lib/supabase";
+import { EventPhotos } from "./EventPhotos";
 import { MonthSweep } from "./MonthSweep";
 import { QuickAddEvent } from "./QuickAddEvent";
 
@@ -402,6 +403,8 @@ export function OpsDashboard() {
 
       <QuickAddEvent token={token} />
       <MonthSweep token={token} />
+
+      <div className="mt-6"><EventPhotos token={token} /></div>
 
       {stats && <Report stats={stats} />}
     </>,
