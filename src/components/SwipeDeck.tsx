@@ -7,7 +7,6 @@ import { formatDate, formatRange } from "@/lib/format";
 import { useNetwork } from "@/lib/network";
 import { rateEvent, type Rating } from "@/lib/rating";
 import { useSwipes, type SwipeAction } from "@/lib/swipes";
-import { GoingButton } from "./GoingButton";
 import { SaveButton } from "./SaveButton";
 import { SignInForm } from "./SignInForm";
 
@@ -104,22 +103,22 @@ export function SwipeDeck({ events }: { events: Event[] }) {
   const done = new Set(history.map((s) => s.key));
   const remaining = items.filter((i) => !done.has(i.key));
   const shortlist = history.filter((s) => s.action !== "no").map((s) => ({ ...s, item: byKey.get(s.key)! }))
-    .sort((a, b) => Number(b.action === "going") - Number(a.action === "going") || a.item.event.date.localeCompare(b.item.event.date));
+    .sort((a, b) => a.item.event.date.localeCompare(b.item.event.date));
+  const sections = [
+    { title: "Going", note: "Events you marked “I’m going”.", list: shortlist.filter((s) => s.action === "going") },
+    { title: "Interested", note: "Events you’re considering.", list: shortlist.filter((s) => s.action === "yes") },
+  ];
+  const mark = (key: string, action: SwipeAction) => set((swipes ?? []).map((s) => (s.key === key ? { key, action } : s)));
+  // Any date of a recurring listing counts.
+  const inNetwork = (key: string) => events.some((e) => `${e.organizer}|${e.title}` === key && net.has("events", e.id));
   const ready = swipes !== null && net.status === "ready";
   const canSwipe = ready && (!REQUIRE_SIGN_UP || Boolean(net.user));
 
   function decide(action: SwipeAction, y = 40, speed = 0) {
     const item = remaining[0];
     if (!canSwipe || !item) return;
-    // Signed-in visitors get their picks saved to My Network; others keep them here.
-    const id = item.event.id;
-    let added = false, marked = false;
-    if (net.user && action !== "no") {
-      added = !net.has("events", id);
-      if (action === "going" && !net.isGoing(id)) { marked = !added; void net.toggleGoing(id); }
-      else if (action === "yes" && added) void net.toggle("events", id);
-    }
-    set([...(swipes ?? []), { key: item.key, action, added, marked }]);
+    // Swipes only feed the shortlist. My Network changes only when the person adds something there.
+    set([...(swipes ?? []), { key: item.key, action }]);
     setDrag(null);
     setReturning(null);
     setLeaving((l) => [...l, { item, action, y, speed }]);
@@ -130,9 +129,6 @@ export function SwipeDeck({ events }: { events: Event[] }) {
   function undo() {
     const last = history.at(-1);
     if (!canSwipe || !last) return;
-    const id = byKey.get(last.key)!.event.id;
-    if (net.user && last.added && net.has("events", id)) void net.toggle("events", id);
-    else if (net.user && last.marked && net.isGoing(id)) void net.toggleGoing(id);
     set((swipes ?? []).filter((s) => s.key !== last.key));
     setLeaving((l) => l.filter((f) => f.item.key !== last.key));
     setReturning({ key: last.key, action: last.action });
@@ -317,21 +313,36 @@ export function SwipeDeck({ events }: { events: Event[] }) {
 
         {listOpen && (
           <Panel title="Your shortlist" onClose={() => setListOpen(false)}>
-            {!net.user && shortlist.length > 0 && <p className="px-4 pb-3 text-sm text-bark">These are kept in this browser. Add one to My Network to keep it with your account.</p>}
-            {shortlist.length === 0 && <p className="px-8 py-16 text-center text-bark">Nothing here yet. Swipe right on an event and it will show up.</p>}
-            {shortlist.map(({ key, action, item }) => (
-              <article key={key} className="mx-3.5 mb-4 overflow-hidden rounded-2xl bg-card shadow-md">
-                <div className="flex h-44 flex-col"><Artwork event={item.event} /></div>
-                <div className="p-4">
-                  <p className="text-xs font-bold uppercase tracking-wider text-clay-700">{action === "going" ? "★ Going" : "♥ Interested"}</p>
-                  <EventFacts item={item} />
-                  <div className="mt-3 flex flex-wrap gap-2">
-                    <GoingButton id={item.event.id} />
-                    <SaveButton kind="events" id={item.event.id} />
-                    <button type="button" onClick={() => set((swipes ?? []).map((s) => (s.key === key ? { key, action: "no" as const } : s)))} className="px-2 text-xs font-semibold text-bark underline">Remove</button>
-                  </div>
+            <p className="px-4 pb-4 text-sm text-bark">
+              Your swipe picks, kept in this browser. This is separate from <Link href="/my-network" className="font-semibold text-clay-700 underline">My Network</Link>, which holds only the clubs and events you add as part of your routine.
+            </p>
+            {shortlist.length === 0 && <p className="px-8 py-12 text-center text-bark">Nothing here yet. Swipe right on an event you&apos;re considering, or tap the star if you&apos;re going.</p>}
+            {sections.map(({ title, note, list }) => list.length > 0 && (
+              <section key={title} aria-label={title}>
+                <div className="px-4 pb-2">
+                  <h2 className="text-xl font-semibold">{title} <span className="text-bark">({list.length})</span></h2>
+                  <p className="text-sm text-bark">{note}</p>
                 </div>
-              </article>
+                {list.map(({ key, action, item }) => (
+                  <article key={key} className="mx-3.5 mb-4 overflow-hidden rounded-2xl bg-card shadow-md">
+                    <div className="flex h-44 flex-col"><Artwork event={item.event} /></div>
+                    <div className="p-4">
+                      <p className="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-wider">
+                        <span className="text-clay-700">{action === "going" ? "★ Going" : "♥ Interested"}</span>
+                        {inNetwork(key) && <span className="rounded-full bg-forest px-2 py-0.5 text-cream">In your My Network</span>}
+                      </p>
+                      <EventFacts item={item} />
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        <button type="button" aria-pressed={action === "going"} onClick={() => mark(key, action === "going" ? "yes" : "going")} className={`rounded-full px-3 py-1.5 text-xs font-semibold ${action === "going" ? "bg-clay text-white" : "text-clay-700 ring-1 ring-clay/40"}`}>
+                          {action === "going" ? "✓ Going" : "★ I’m going"}
+                        </button>
+                        {!inNetwork(key) && <SaveButton kind="events" id={item.event.id} />}
+                        <button type="button" onClick={() => mark(key, "no")} className="px-2 text-xs font-semibold text-bark underline">Remove</button>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </section>
             ))}
           </Panel>
         )}
