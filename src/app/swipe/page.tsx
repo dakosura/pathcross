@@ -5,16 +5,17 @@ import { addDays } from "@/lib/recurring";
 
 export const metadata: Metadata = {
   title: "Swipe events",
-  description: "Swipe through Honolulu's upcoming networking events and build your shortlist.",
+  description: "Sign up with your email, then swipe through Honolulu's upcoming networking events and build your shortlist.",
 };
 
 /** How far ahead the deck looks. */
-const DAYS = 35;
+const DAYS = 60;
 
 export default async function SwipePage() {
   const [all, today] = await Promise.all([getEvents(), getToday()]);
   const until = addDays(today, DAYS);
-  // One-off events only: weekly markets and clubs have no photos of their own.
-  const events = all.filter((e) => !e.series_id && !e.placeholder && e.date <= until);
+  // Dated events first (they have photos), then the weekly clubs and activities.
+  const upcoming = all.filter((e) => !e.placeholder && e.date <= until);
+  const events = [...upcoming.filter((e) => !e.series_id), ...upcoming.filter((e) => e.series_id)];
   return <SwipeDeck events={events} />;
 }

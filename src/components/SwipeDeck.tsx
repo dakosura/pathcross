@@ -2,12 +2,14 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode } from "react";
 import type { Event } from "@/types";
+import { categoryStyle } from "@/lib/categories";
 import { formatDate, formatRange } from "@/lib/format";
 import { useNetwork } from "@/lib/network";
 import { rateEvent, type Rating } from "@/lib/rating";
 import { useSwipes, type SwipeAction } from "@/lib/swipes";
 import { GoingButton } from "./GoingButton";
 import { SaveButton } from "./SaveButton";
+import { SignInForm } from "./SignInForm";
 
 interface Item { key: string; event: Event; rating: Rating; more: number }
 type Drag = { dx: number; dy: number; tilt: number; w: number; h: number };
@@ -17,7 +19,7 @@ type Flight = { item: Item; action: SwipeAction; y: number };
 const sharper = (url: string) => url.replace(/(meetupstatic\.com\/photos\/.*\/)600_/, "$1highres_");
 
 const venueLine = (e: Event) => (e.online ? "Online" : e.location.venue === "See event listing" ? "Venue on the event page" : `${e.location.venue} · ${e.city}`);
-const whenLine = (e: Event) => `${formatDate(e.date)} · ${formatRange(e.start_time, e.end_time)}`;
+const whenLine = (e: Event) => `${e.recurrence ?? formatDate(e.date)} · ${formatRange(e.start_time, e.end_time)}`;
 const stars = (n: number) => "★".repeat(n) + "☆".repeat(5 - n);
 
 const exitTransform = (action: SwipeAction, y = 0) =>
@@ -44,7 +46,10 @@ function Artwork({ event }: { event: Event }) {
           <Photo src={event.image} className="pointer-events-none absolute inset-0 h-full w-full object-contain" />
         </>
       ) : (
-        <p className="absolute inset-0 grid place-items-center p-8 text-center font-display text-3xl text-cream">{event.category}</p>
+        <p style={{ backgroundColor: categoryStyle[event.category].hex }} className="absolute inset-0 grid place-content-center gap-2 p-8 text-center font-display text-3xl text-cream">
+          {event.category}
+          {event.recurrence && <span className="font-sans text-sm font-semibold uppercase tracking-[0.18em] opacity-80">{event.recurrence}</span>}
+        </p>
       )}
     </div>
   );
@@ -82,15 +87,16 @@ export function SwipeDeck({ events }: { events: Event[] }) {
   const remaining = items.filter((i) => !done.has(i.key));
   const shortlist = history.filter((s) => s.action !== "no").map((s) => ({ ...s, item: byKey.get(s.key)! }))
     .sort((a, b) => Number(b.action === "going") - Number(a.action === "going") || a.item.event.date.localeCompare(b.item.event.date));
-  const ready = swipes !== null;
+  const ready = swipes !== null && net.status === "ready";
+  const member = ready && Boolean(net.user);
 
   function decide(action: SwipeAction, y = 40) {
     const item = remaining[0];
-    if (!ready || !item) return;
+    if (!member || !item) return;
     // Signed-in visitors get their picks saved to My Network; others keep them here.
     const id = item.event.id;
     let added = false, marked = false;
-    if (net.user && action !== "no") {
+    if (action !== "no") {
       added = !net.has("events", id);
       if (action === "going" && !net.isGoing(id)) { marked = !added; void net.toggleGoing(id); }
       else if (action === "yes" && added) void net.toggle("events", id);
@@ -105,10 +111,10 @@ export function SwipeDeck({ events }: { events: Event[] }) {
 
   function undo() {
     const last = history.at(-1);
-    if (!last) return;
+    if (!member || !last) return;
     const id = byKey.get(last.key)!.event.id;
-    if (net.user && last.added && net.has("events", id)) void net.toggle("events", id);
-    else if (net.user && last.marked && net.isGoing(id)) void net.toggleGoing(id);
+    if (last.added && net.has("events", id)) void net.toggle("events", id);
+    else if (last.marked && net.isGoing(id)) void net.toggleGoing(id);
     set((swipes ?? []).filter((s) => s.key !== last.key));
     setLeaving((l) => l.filter((f) => f.item.key !== last.key));
     setReturning({ key: last.key, action: last.action });
@@ -179,13 +185,15 @@ export function SwipeDeck({ events }: { events: Event[] }) {
   const pull = drag ? Math.min(1, Math.hypot(drag.dx, drag.dy) / (drag.w * 0.4)) : 0;
   const open = detail ? byKey.get(detail) : undefined;
 
+  if (ready && !net.user) return <SignUpGate preview={items[0]} count={items.length} />;
+
   return (
     <div className="fixed inset-0 z-[35] flex justify-center overflow-hidden bg-sand">
       <div className="relative flex h-full w-full max-w-[430px] flex-col bg-cream pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)]">
         <header className="px-4 pb-2 pt-3">
           <div className="flex items-center justify-between">
             <Link href="/" className="font-display text-xl font-semibold text-ink">Path<span className="text-clay-700">Cross</span></Link>
-            <span className="text-sm font-semibold tabular-nums text-moss">{ready && items.length ? `${Math.min(history.length + 1, items.length)} / ${items.length}` : ""}</span>
+            <span className="text-sm font-semibold tabular-nums text-moss">{member && items.length ? `${Math.min(history.length + 1, items.length)} / ${items.length}` : ""}</span>
             <button type="button" onClick={() => setListOpen(true)} className="rounded-full bg-card px-3 py-1.5 text-sm font-bold shadow-sm">
               Shortlist <span className="ml-1 rounded-full bg-forest px-1.5 text-xs text-cream">{shortlist.length}</span>
             </button>
@@ -196,7 +204,7 @@ export function SwipeDeck({ events }: { events: Event[] }) {
         </header>
 
         <div className="relative mx-2.5 min-h-0 flex-1">
-          {ready && stack.map(({ item, depth, flight }) => {
+          {member && stack.map(({ item, depth, flight }) => {
             const { event, rating, key, more } = item;
             const top = !flight && depth === 0;
             const style: CSSProperties & { "--from"?: string } = flight
@@ -239,7 +247,7 @@ export function SwipeDeck({ events }: { events: Event[] }) {
               </article>
             );
           })}
-          {ready && !remaining.length && (
+          {member && !remaining.length && (
             <div className="rise flex h-full flex-col items-center justify-center px-6 text-center">
               {items.length ? (
                 <>
@@ -260,23 +268,22 @@ export function SwipeDeck({ events }: { events: Event[] }) {
         </div>
 
         <nav className="flex items-center justify-center gap-5 pb-3 pt-1" aria-label="Swipe actions">
-          <Action label="Undo last swipe" onClick={undo} disabled={!history.length} small color="text-[#d99a1c]">
+          <Action label="Undo last swipe" onClick={undo} disabled={!member || !history.length} small color="text-[#d99a1c]">
             <path d="M4 4v6h6M4.5 10a8 8 0 1 1 .7 7" />
           </Action>
-          <Action label="Pass" onClick={() => decide("no")} disabled={!remaining.length} color="text-[#e5484d]">
+          <Action label="Pass" onClick={() => decide("no")} disabled={!member || !remaining.length} color="text-[#e5484d]">
             <path d="M6 6l12 12M18 6L6 18" />
           </Action>
-          <Action label="I'm going" onClick={() => decide("going")} disabled={!remaining.length} small color="text-[#2f8fc8]">
+          <Action label="I'm going" onClick={() => decide("going")} disabled={!member || !remaining.length} small color="text-[#2f8fc8]">
             <path d="M12 3l2.7 5.8 6.3.8-4.6 4.3 1.2 6.3L12 17.1 6.4 20.2l1.2-6.3L3 9.6l6.3-.8z" />
           </Action>
-          <Action label="Interested" onClick={() => decide("yes")} disabled={!remaining.length} color="text-[#23a862]">
+          <Action label="Interested" onClick={() => decide("yes")} disabled={!member || !remaining.length} color="text-[#23a862]">
             <path d="M12 20s-8-5-8-11a4.4 4.4 0 0 1 8-2.5A4.4 4.4 0 0 1 20 9c0 6-8 11-8 11z" />
           </Action>
         </nav>
 
         {listOpen && (
           <Panel title="Your shortlist" onClose={() => setListOpen(false)}>
-            {!net.user && shortlist.length > 0 && <p className="px-4 pb-3 text-sm text-bark">These are kept in this browser. Add one to My Network to keep it with your account.</p>}
             {shortlist.length === 0 && <p className="px-8 py-16 text-center text-bark">Nothing here yet. Swipe right on an event and it will show up.</p>}
             {shortlist.map(({ key, action, item }) => (
               <article key={key} className="mx-3.5 mb-4 overflow-hidden rounded-2xl bg-card shadow-md">
@@ -307,6 +314,21 @@ export function SwipeDeck({ events }: { events: Event[] }) {
             </div>
           </Panel>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** Signed-out visitors see what's waiting and the email form; swiping needs an account. */
+function SignUpGate({ preview, count }: { preview?: Item; count: number }) {
+  return (
+    <div className="fixed inset-0 z-[35] overflow-y-auto overscroll-contain bg-sand">
+      <div className="mx-auto min-h-full w-full max-w-[430px] bg-cream px-5 pb-48 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+        <Link href="/" className="font-display text-xl font-semibold text-ink">Path<span className="text-clay-700">Cross</span></Link>
+        {preview && <div className="mt-4 flex h-44 flex-col overflow-hidden rounded-2xl shadow-md"><Artwork event={preview.event} /></div>}
+        <h1 className="mt-5 font-display text-3xl font-semibold leading-tight">Sign up to swipe</h1>
+        <p className="mb-5 mt-2 text-bark">{count > 1 ? `${count} upcoming events and activities are waiting. ` : ""}Enter your email and we&apos;ll send you a link. Your picks are saved to your account.</p>
+        <SignInForm redirectPath="/swipe" foldAbout />
       </div>
     </div>
   );
