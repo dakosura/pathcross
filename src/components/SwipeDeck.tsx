@@ -224,7 +224,6 @@ export function SwipeDeck({ events }: { events: Event[] }) {
           </div>
           <div className="mt-2 flex items-center justify-between">
             <Link href="/" className="pointer-events-auto font-display text-lg font-semibold">Path<span className={onCard ? "text-[#f0b98c]" : "text-clay-700"}>Cross</span></Link>
-            <span className="text-sm font-semibold tabular-nums">{canSwipe && items.length ? `${Math.min(history.length + 1, items.length)} / ${items.length}` : ""}</span>
             <button type="button" onClick={() => setListOpen(true)} className="pointer-events-auto flex h-11 items-center gap-1.5 rounded-full bg-card px-3.5 text-sm font-bold text-ink shadow-md transition [text-shadow:none] active:scale-95">
               Shortlist <span key={shortlist.length} className="swipe-bump grid h-5 min-w-5 place-items-center rounded-full bg-forest px-1 text-xs text-cream">{shortlist.length}</span>
             </button>
