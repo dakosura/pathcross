@@ -2,18 +2,15 @@
 import { useCallback, useSyncExternalStore } from "react";
 
 /**
- * What a visitor has swiped on /swipe. Kept in this browser only, so swiping
- * works without an account.
+ * What a visitor has swiped on /swipe: the shortlist of events they are
+ * considering or going to. Kept in this browser only, and separate from
+ * My Network.
  */
 export type SwipeAction = "yes" | "no" | "going";
 export interface Swipe {
   /** Organizer and title, so one swipe covers every date of a recurring listing */
   key: string;
   action: SwipeAction;
-  /** This swipe added the event to My Network, so undo should remove it */
-  added?: boolean;
-  /** This swipe marked "I'm going" on an event already in My Network */
-  marked?: boolean;
 }
 
 const KEY = "pathcross.swipes.v1";
